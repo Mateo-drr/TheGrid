@@ -1,9 +1,13 @@
 import pygame
+import math
+
 from identity_disk import Program
-from noise import pnoise2
+from world import objects
+
 
 class GridViewer:
     def __init__(self):
+
         self.screen_size = {"width":800, "height":600}
         self.cell_size = 10
         self.grid_size = {
@@ -17,6 +21,8 @@ class GridViewer:
         )
         pygame.display.set_caption("The Grid")
         self.clock = pygame.time.Clock()
+        self.font = pygame.font.SysFont("monospace", 16)
+        self.fps_surface = None
 
         self.colors = {
             "black": (0, 0, 0),
@@ -82,7 +88,11 @@ class GridViewer:
                 case pygame.MOUSEWHEEL:
                     mouse_x, mouse_y = pygame.mouse.get_pos()
                     zoom_factor = 1.1 if event.y > 0 else 0.9
-                    new_cell_size = max(4, min(40, round(self.cell_size * zoom_factor)))
+                    if event.y > 0:
+                        new_cell_size = max(4, min(40, math.ceil(self.cell_size * 1.1)))
+                    else:
+                        new_cell_size = max(4, min(40, math.floor(self.cell_size * 0.9)))
+                    # new_cell_size = max(4, min(40, round(self.cell_size * zoom_factor)))
 
                     if new_cell_size != self.cell_size:
                         # World coordinate under the mouse before zoom
@@ -124,11 +134,17 @@ class GridViewer:
                         )
 
     def get_visible_coords(self):
+        cells_x = math.ceil(self.screen_size["width"] / self.cell_size)
+        cells_y = math.ceil(self.screen_size["height"] / self.cell_size)
         # Calculate visible range
-        visible_y_start = int(self.camera_pos["y"] - (self.grid_size["height"] // 2))
-        visible_y_end = int(self.camera_pos["y"] + (self.grid_size["height"] // 2))
-        visible_x_start = int(self.camera_pos["x"] - (self.grid_size["width"] // 2))
-        visible_x_end = int(self.camera_pos["x"] + (self.grid_size["width"] // 2))
+        # visible_y_start = int(self.camera_pos["y"] - (self.grid_size["height"] // 2))
+        # visible_y_end = int(self.camera_pos["y"] + (self.grid_size["height"] // 2))
+        # visible_x_start = int(self.camera_pos["x"] - (self.grid_size["width"] // 2))
+        # visible_x_end = int(self.camera_pos["x"] + (self.grid_size["width"] // 2))
+        visible_y_start = int(self.camera_pos["y"] - cells_y // 2)
+        visible_y_end = visible_y_start + cells_x
+        visible_x_start = int(self.camera_pos["x"] - cells_x // 2)
+        visible_x_end = visible_x_start + cells_x
         return {
             "y": {
                 "start": visible_y_start,
@@ -154,7 +170,7 @@ class GridViewer:
     #     else:
     #         return self.cell2color["land"]
 
-    def draw(self, objects, grid):
+    def draw(self, grid):
 
         self.screen.fill(self.colors["black"])
 
@@ -178,29 +194,31 @@ class GridViewer:
 
                 # Draw food and drinks from the grid dictionary
                 if (y, x) in grid.objects:
-                    if grid.objects[(y, x)] == "food":  # Food
+                    if isinstance(grid.objects[(y, x)], objects.Food):  # Food
                         pygame.draw.rect(
                             self.screen,
                             self.cell2color["food"],
                             (screen_x, screen_y, self.cell_size, self.cell_size)
                         )
-                    elif grid.objects[(y, x)] == "drink":  # Drink
+                    elif isinstance(grid.objects[(y, x)], objects.Drink):  # Drink
                         pygame.draw.rect(
                             self.screen,
                             self.cell2color["drink"],
                             (screen_x, screen_y, self.cell_size, self.cell_size))
 
-                # Draw the objects
-                for generic_obj in objects:
-                    if (isinstance(generic_obj, Program) and
-                        generic_obj.position["y"] == y and
-                        generic_obj.position["x"] == x):
+                if (y,x) in grid.programs:
+                    if isinstance(grid.programs[(y,x)], Program):
                         pygame.draw.rect(
                             self.screen,
                             # self.cell2color["program"],
-                            self.colors[generic_obj.identity_disk.genes["suit"]],
+                            self.colors[grid.programs[(y,x)].identity_disk.genes["suit"]],
                             (screen_x, screen_y, self.cell_size * 2, self.cell_size * 2)
                         )
+
+        # FPS counter
+        fps = int(self.clock.get_fps())
+        fps_surface = self.font.render(f"FPS: {fps}", True, self.colors["white"])
+        self.screen.blit(fps_surface, (10, 10))
 
         # Update display
         pygame.display.flip()
